@@ -28,27 +28,35 @@ var (
 )
 
 type PlantRequest struct {
-	NamaTanaman       string  `json:"nama_tanaman"`
-	JenisTanaman      string  `json:"jenis_tanaman"`
-	TanggalTanam      string  `json:"tanggal_tanam"`
-	IntervalSiramHari *int    `json:"interval_siram_hari"`
-	TerakhirDisiram   string  `json:"terakhir_disiram"`
-	KondisiTanaman    string  `json:"kondisi_tanaman"`
-	CatatanPerawatan  *string `json:"catatan_perawatan"`
+	NamaTanaman           string  `json:"nama_tanaman"`
+	JenisTanaman          string  `json:"jenis_tanaman"`
+	TanggalTanam          string  `json:"tanggal_tanam"`
+	IntervalSiramHari     *int    `json:"interval_siram_hari"`
+	TerakhirDisiram       string  `json:"terakhir_disiram"`
+	KondisiTanaman        string  `json:"kondisi_tanaman"`
+	CatatanPerawatan      *string `json:"catatan_perawatan"`
+	FotoURL               *string `json:"foto_url"`
+	GoogleCalendarEventID *string `json:"google_calendar_event_id"`
 }
 
 type WaterRequest struct {
 	Tanggal string `json:"tanggal"`
 }
 
+type CalendarSyncRequest struct {
+	EventID *string `json:"event_id"`
+}
+
 type validatedPlant struct {
-	NamaTanaman       string
-	JenisTanaman      string
-	TanggalTanam      time.Time
-	IntervalSiramHari int
-	TerakhirDisiram   time.Time
-	KondisiTanaman    string
-	CatatanPerawatan  *string
+	NamaTanaman           string
+	JenisTanaman          string
+	TanggalTanam          time.Time
+	IntervalSiramHari     int
+	TerakhirDisiram       time.Time
+	KondisiTanaman        string
+	CatatanPerawatan      *string
+	FotoURL               *string
+	GoogleCalendarEventID *string
 }
 
 func todayWIB() time.Time {
@@ -100,12 +108,29 @@ func parsePlantID(c *gin.Context) (uint64, bool) {
 	return id, true
 }
 
+func defaultPhotoForJenis(jenis string) string {
+	switch jenis {
+	case "Outdoor":
+		return "preset:outdoor"
+	case "Hidroponik":
+		return "preset:hidroponik"
+	default:
+		return "preset:indoor"
+	}
+}
+
 func toPlantResponse(p Plant) PlantResponse {
 	tanamDate := normalizeDate(p.TanggalTanam)
 	terakhirDate := normalizeDate(p.TerakhirDisiram)
 	nextDate := terakhirDate.AddDate(0, 0, p.IntervalSiramHari)
 	today := todayWIB()
 	selisih := int(math.Round(nextDate.Sub(today).Hours() / 24))
+
+	foto := p.FotoURL
+	if foto == nil || strings.TrimSpace(*foto) == "" {
+		def := defaultPhotoForJenis(p.JenisTanaman)
+		foto = &def
+	}
 
 	return PlantResponse{
 		ID:                    p.ID,
@@ -119,6 +144,9 @@ func toPlantResponse(p Plant) PlantResponse {
 		SelisihHari:           selisih,
 		KondisiTanaman:        p.KondisiTanaman,
 		CatatanPerawatan:      p.CatatanPerawatan,
+		FotoURL:               foto,
+		GoogleCalendarEventID: p.GoogleCalendarEventID,
+		RekomendasiPerawatan:  buildCareRecommendation(p, selisih),
 		CreatedAt:             p.CreatedAt,
 		UpdatedAt:             p.UpdatedAt,
 	}
@@ -202,6 +230,35 @@ func validatePlantRequest(req PlantRequest, isCreate bool) (validatedPlant, map[
 			errs["catatan_perawatan"] = "Catatan perawatan maksimal 500 karakter"
 		} else if trimmed != "" {
 			out.CatatanPerawatan = &trimmed
+		}
+	}
+
+	if req.FotoURL != nil {
+		trimmedFoto := strings.TrimSpace(*req.FotoURL)
+		if trimmedFoto != "" {
+			isPreset := strings.HasPrefix(trimmedFoto, "preset:")
+			isHTTP := strings.HasPrefix(trimmedFoto, "https://") || strings.HasPrefix(trimmedFoto, "http://")
+			isDataURI := strings.HasPrefix(trimmedFoto, "data:image/")
+			if !isPreset && !isHTTP && !isDataURI {
+				errs["foto_url"] = "Foto harus berupa preset, URL http(s), atau gambar data URI"
+			} else if len(trimmedFoto) > 2*1024*1024 {
+				errs["foto_url"] = "Ukuran foto melebihi batas 2 MB"
+			} else {
+				out.FotoURL = &trimmedFoto
+			}
+		}
+	}
+	if out.FotoURL == nil && validJenis[jenis] {
+		def := defaultPhotoForJenis(jenis)
+		out.FotoURL = &def
+	}
+
+	if req.GoogleCalendarEventID != nil {
+		trimmedEvent := strings.TrimSpace(*req.GoogleCalendarEventID)
+		if len(trimmedEvent) > 255 {
+			errs["google_calendar_event_id"] = "ID event kalender terlalu panjang"
+		} else if trimmedEvent != "" {
+			out.GoogleCalendarEventID = &trimmedEvent
 		}
 	}
 
@@ -315,14 +372,16 @@ func createPlantHandler(db *gorm.DB) gin.HandlerFunc {
 		}
 
 		plant := Plant{
-			UserID:            userID,
-			NamaTanaman:       data.NamaTanaman,
-			JenisTanaman:      data.JenisTanaman,
-			TanggalTanam:      data.TanggalTanam,
-			IntervalSiramHari: data.IntervalSiramHari,
-			TerakhirDisiram:   data.TerakhirDisiram,
-			KondisiTanaman:    data.KondisiTanaman,
-			CatatanPerawatan:  data.CatatanPerawatan,
+			UserID:                userID,
+			NamaTanaman:           data.NamaTanaman,
+			JenisTanaman:          data.JenisTanaman,
+			TanggalTanam:          data.TanggalTanam,
+			IntervalSiramHari:     data.IntervalSiramHari,
+			TerakhirDisiram:       data.TerakhirDisiram,
+			KondisiTanaman:        data.KondisiTanaman,
+			CatatanPerawatan:      data.CatatanPerawatan,
+			FotoURL:               data.FotoURL,
+			GoogleCalendarEventID: data.GoogleCalendarEventID,
 		}
 		if err := db.Create(&plant).Error; err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{
@@ -398,6 +457,10 @@ func updatePlantHandler(db *gorm.DB) gin.HandlerFunc {
 		plant.TerakhirDisiram = data.TerakhirDisiram
 		plant.KondisiTanaman = data.KondisiTanaman
 		plant.CatatanPerawatan = data.CatatanPerawatan
+		plant.FotoURL = data.FotoURL
+		if req.GoogleCalendarEventID != nil {
+			plant.GoogleCalendarEventID = data.GoogleCalendarEventID
+		}
 
 		if err := db.Save(&plant).Error; err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{
@@ -500,6 +563,79 @@ func waterPlantHandler(db *gorm.DB) gin.HandlerFunc {
 		c.JSON(http.StatusOK, gin.H{
 			"status":  http.StatusOK,
 			"message": "Tanaman berhasil disiram",
+			"data":    toPlantResponse(plant),
+		})
+	}
+}
+
+func updatePlantCalendarHandler(db *gorm.DB) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		userID, ok := getUserID(c)
+		if !ok {
+			return
+		}
+		id, ok := parsePlantID(c)
+		if !ok {
+			return
+		}
+
+		var plant Plant
+		if err := db.Where("id = ? AND user_id = ?", id, userID).First(&plant).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				c.JSON(http.StatusNotFound, gin.H{
+					"status":  http.StatusNotFound,
+					"message": "Data tidak ditemukan atau sudah dihapus.",
+					"errors":  nil,
+				})
+				return
+			}
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"status":  http.StatusInternalServerError,
+				"message": "Gagal mencari data tanaman",
+				"errors":  nil,
+			})
+			return
+		}
+
+		var req CalendarSyncRequest
+		if err := c.ShouldBindJSON(&req); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{
+				"status":  http.StatusBadRequest,
+				"message": "Format JSON tidak valid",
+				"errors":  nil,
+			})
+			return
+		}
+
+		var nextID *string
+		if req.EventID != nil {
+			trimmed := strings.TrimSpace(*req.EventID)
+			if len(trimmed) > 255 {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"status":  http.StatusBadRequest,
+					"message": "Validasi gagal",
+					"errors":  map[string]string{"event_id": "ID event kalender maksimal 255 karakter"},
+				})
+				return
+			}
+			if trimmed != "" {
+				nextID = &trimmed
+			}
+		}
+
+		if err := db.Model(&plant).Update("google_calendar_event_id", nextID).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"status":  http.StatusInternalServerError,
+				"message": "Gagal menyimpan status sinkronisasi kalender",
+				"errors":  nil,
+			})
+			return
+		}
+		plant.GoogleCalendarEventID = nextID
+
+		c.JSON(http.StatusOK, gin.H{
+			"status":  http.StatusOK,
+			"message": "Status Google Calendar diperbarui",
 			"data":    toPlantResponse(plant),
 		})
 	}

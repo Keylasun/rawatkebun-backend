@@ -24,6 +24,8 @@ CREATE TABLE IF NOT EXISTS plants (
   terakhir_disiram DATE NOT NULL,
   kondisi_tanaman ENUM('Sehat', 'Perlu Pupuk', 'Sakit') NOT NULL,
   catatan_perawatan TEXT NULL,
+  foto_url MEDIUMTEXT NULL,
+  google_calendar_event_id VARCHAR(255) NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT fk_plants_user

@@ -1,0 +1,16 @@
+# Environment & secrets
+.env
+!.env.example
+
+# Binaries & build artifacts
+server
+server.exe
+*.exe
+*.out
+.gocache/
+
+# IDE & OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
