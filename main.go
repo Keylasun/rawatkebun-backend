@@ -134,9 +134,14 @@ func buildMySQLDSN() string {
 			if dbName == "" {
 				dbName = "railway"
 			}
-			return fmt.Sprintf("%s:%s@tcp(%s)/%s?charset=utf8mb4&parseTime=True&loc=Local",
+			dsn := fmt.Sprintf("%s:%s@tcp(%s)/%s?charset=utf8mb4&parseTime=True&loc=Local",
 				user, pass, parsed.Host, dbName,
 			)
+			sslMode := strings.ToUpper(parsed.Query().Get("ssl-mode"))
+			if sslMode == "REQUIRED" || sslMode == "VERIFY_CA" || sslMode == "VERIFY_IDENTITY" {
+				dsn += "&tls=skip-verify"
+			}
+			return dsn
 		}
 	}
 
