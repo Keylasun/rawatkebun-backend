@@ -1,13 +1,16 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log"
 	"net/http"
 	"net/url"
 	"os"
+	"os/signal"
 	"strings"
+	"syscall"
 	"time"
 	_ "time/tzdata"
 
@@ -102,10 +105,31 @@ func main() {
 		aiGroup.POST("/care-assistant", aiCareAssistantHandler(db))
 	}
 
-	log.Printf("Server berjalan di http://localhost:%s", port)
-	if err := r.Run(":" + port); err != nil {
-		log.Fatalf("Gagal menjalankan server: %v", err)
+	srv := &http.Server{
+		Addr:              ":" + port,
+		Handler:           r,
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       60 * time.Second,
 	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	go func() {
+		log.Printf("Server berjalan di http://localhost:%s", port)
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Fatalf("Gagal menjalankan server: %v", err)
+		}
+	}()
+
+	<-ctx.Done()
+	log.Println("Menerima sinyal berhenti, menutup server...")
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		log.Printf("Graceful shutdown gagal: %v", err)
+	}
+	_ = sqlDB.Close()
 }
 
 func corsMiddleware() gin.HandlerFunc {
