@@ -43,6 +43,9 @@ func main() {
 	if err != nil {
 		log.Fatalf("Gagal mendapatkan instance SQL DB: %v", err)
 	}
+	sqlDB.SetMaxOpenConns(25)
+	sqlDB.SetMaxIdleConns(10)
+	sqlDB.SetConnMaxLifetime(5 * time.Minute)
 
 	if err := db.AutoMigrate(&User{}, &Plant{}); err != nil {
 		log.Fatalf("Gagal menjalankan AutoMigrate database: %v", err)
@@ -150,10 +153,15 @@ func buildMySQLDSN() string {
 	dbUser := firstNonEmpty(os.Getenv("DB_USER"), os.Getenv("MYSQLUSER"), "root")
 	dbPass := firstNonEmpty(os.Getenv("DB_PASSWORD"), os.Getenv("MYSQLPASSWORD"))
 	dbName := firstNonEmpty(os.Getenv("DB_NAME"), os.Getenv("MYSQLDATABASE"), "rawatkebun")
+	sslMode := strings.ToUpper(strings.TrimSpace(os.Getenv("DB_SSL_MODE")))
 
-	return fmt.Sprintf("%s:%s@tcp(%s:%s)/%s?charset=utf8mb4&parseTime=True&loc=Local",
+	dsn := fmt.Sprintf("%s:%s@tcp(%s:%s)/%s?charset=utf8mb4&parseTime=True&loc=Local",
 		dbUser, dbPass, dbHost, dbPort, dbName,
 	)
+	if sslMode == "REQUIRED" || sslMode == "VERIFY_CA" || sslMode == "VERIFY_IDENTITY" {
+		dsn += "&tls=skip-verify"
+	}
+	return dsn
 }
 
 func seedDemoData(db *gorm.DB) {
