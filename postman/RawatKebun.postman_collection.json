@@ -1,0 +1,165 @@
+{
+  "info": {
+    "name": "RawatKebun REST API",
+    "description": "Koleksi Postman resmi untuk pengujian seluruh endpoint RawatKebun Backend (Auth JWT, Plants CRUD, Water, Calendar, Recommendations, & AI Assistant).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:8080" },
+    { "key": "token", "value": "" },
+    { "key": "plant_id", "value": "1" }
+  ],
+  "item": [
+    {
+      "name": "Health Check",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/health"
+      }
+    },
+    {
+      "name": "Auth - Register",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{base_url}}/api/auth/register",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"pekebun01\",\n  \"email\": \"pekebun01@rawatkebun.id\",\n  \"full_name\": \"Pekebun Baru\",\n  \"password\": \"secret123\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Auth - Login (Demo)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json.data && json.data.token) {",
+              "  pm.collectionVariables.set('token', json.data.token);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{base_url}}/api/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"identifier\": \"demo\",\n  \"password\": \"demo123\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Recommendations - Catalog",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/api/recommendations/catalog"
+      }
+    },
+    {
+      "name": "Plants - List All",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{base_url}}/api/plants"
+      }
+    },
+    {
+      "name": "Plants - Detail",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{base_url}}/api/plants/{{plant_id}}"
+      }
+    },
+    {
+      "name": "Plants - Care Recommendations",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{base_url}}/api/plants/{{plant_id}}/recommendations"
+      }
+    },
+    {
+      "name": "Plants - Create",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{base_url}}/api/plants",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nama_tanaman\": \"Sirih Gading\",\n  \"jenis_tanaman\": \"Indoor\",\n  \"tanggal_tanam\": \"2026-12-20\",\n  \"interval_siram_hari\": 3,\n  \"terakhir_disiram\": \"2026-12-29\",\n  \"kondisi_tanaman\": \"Sehat\",\n  \"catatan_perawatan\": \"Taruh di rak ruang tamu\",\n  \"foto_url\": \"preset:indoor\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Plants - Update",
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{base_url}}/api/plants/{{plant_id}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nama_tanaman\": \"Monstera Deliciosa\",\n  \"jenis_tanaman\": \"Indoor\",\n  \"tanggal_tanam\": \"2026-10-23\",\n  \"interval_siram_hari\": 4,\n  \"terakhir_disiram\": \"2026-12-29\",\n  \"kondisi_tanaman\": \"Sehat\",\n  \"catatan_perawatan\": \"Daun baru mulai terbuka\",\n  \"foto_url\": \"preset:indoor\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Plants - Water Now",
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{base_url}}/api/plants/{{plant_id}}/water"
+      }
+    },
+    {
+      "name": "Plants - Save Google Calendar Event ID",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{base_url}}/api/plants/{{plant_id}}/calendar",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"event_id\": \"evt_demo_12345\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Plants - Delete",
+      "request": {
+        "method": "DELETE",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{base_url}}/api/plants/{{plant_id}}"
+      }
+    },
+    {
+      "name": "AI - Care Assistant",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{base_url}}/api/ai/care-assistant",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"question\": \"Analisis kondisi kebunku hari ini\"\n}"
+        }
+      }
+    }
+  ]
+}
