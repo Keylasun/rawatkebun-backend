@@ -109,3 +109,52 @@ func TestSmartFallbackReply_GardenSummary(t *testing.T) {
 		t.Fatal("expected non-empty AI fallback reply")
 	}
 }
+
+func TestPlantCatalogAndDefaultPhoto(t *testing.T) {
+	catalog := getPlantCatalog()
+	if len(catalog) < 6 {
+		t.Fatalf("expected at least 6 catalog presets, got %d", len(catalog))
+	}
+	if defaultPhotoForJenis("Outdoor") != "preset:outdoor" {
+		t.Errorf("unexpected default photo for Outdoor")
+	}
+	if defaultPhotoForJenis("Hidroponik") != "preset:hidroponik" {
+		t.Errorf("unexpected default photo for Hidroponik")
+	}
+	if defaultPhotoForJenis("Indoor") != "preset:indoor" {
+		t.Errorf("unexpected default photo for Indoor")
+	}
+}
+
+func TestValidatePlantRequest_PhotoURLValidation(t *testing.T) {
+	initTestTZ(t)
+	today := todayWIB().Format("2006-01-02")
+	interval := 3
+	badPhoto := "ftp://invalid.example.com/plant.png"
+
+	req := PlantRequest{
+		NamaTanaman:       "Lidah Mertua",
+		JenisTanaman:      "Indoor",
+		TanggalTanam:      today,
+		IntervalSiramHari: &interval,
+		KondisiTanaman:    "Sehat",
+		FotoURL:           &badPhoto,
+	}
+
+	_, errs := validatePlantRequest(req, true)
+	if _, ok := errs["foto_url"]; !ok {
+		t.Fatalf("expected foto_url validation error for invalid scheme, got %+v", errs)
+	}
+}
+
+func TestFormatDueText(t *testing.T) {
+	if got := formatDueText(-2); got != "telat 2 hari" {
+		t.Errorf("expected 'telat 2 hari', got %q", got)
+	}
+	if got := formatDueText(0); got != "hari ini" {
+		t.Errorf("expected 'hari ini', got %q", got)
+	}
+	if got := formatDueText(3); got != "3 hari lagi" {
+		t.Errorf("expected '3 hari lagi', got %q", got)
+	}
+}
