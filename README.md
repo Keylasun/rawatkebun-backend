@@ -57,16 +57,18 @@ Dibuat untuk memenuhi **Tugas Besar Mata Kuliah Pemrograman IV (Pemrograman Mobi
 ## Pengujian API via Postman
 
 Koleksi endpoint siap pakai tersedia di [`postman/RawatKebun.postman_collection.json`](postman/RawatKebun.postman_collection.json):
-1. Import file JSON koleksi ke Postman.
-2. Sesuaikan variable `base_url` (lokal `http://localhost:8080` atau URL deploy).
-3. Jalankan request **Auth - Login (Demo)** untuk mengisi variable `token` secara otomatis.
+1. Import file JSON koleksi ke Postman (`base_url` sudah diarahkan ke `https://rawatkebun-backend-production.up.railway.app`).
+2. Jalankan request **Auth - Login (Demo)** untuk mengisi variable `token` secara otomatis.
 
-## Deploy ke Railway / Aiven MySQL
+## URL Produksi & Deploy ke Railway
 
-1. Tambahkan service **MySQL** (Railway MySQL atau Aiven MySQL dengan `ssl-mode=REQUIRED`).
+- **URL API Produksi:** `https://rawatkebun-backend-production.up.railway.app`
+
+Langkah deploy:
+1. Tambahkan service **MySQL** di project Railway.
 2. Deploy repo backend ini menggunakan `Dockerfile` & `railway.toml` yang sudah tersedia.
-3. Set environment variables:
-   - `DATABASE_URL` atau `MYSQL_URL` *(otomatis mendukung parameter `?ssl-mode=REQUIRED` untuk Aiven)*, atau set `DB_SSL_MODE=REQUIRED` jika memakai `DB_HOST`
+3. Set environment variables di Railway:
+   - `DATABASE_URL` atau `MYSQL_URL` (referensi dari service MySQL Railway)
    - `JWT_SECRET` (string acak yang kuat)
    - `JWT_EXPIRES_HOURS=168`
    - `TZ=Asia/Jakarta`

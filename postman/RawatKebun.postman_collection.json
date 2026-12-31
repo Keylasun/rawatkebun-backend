@@ -5,7 +5,7 @@
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
-    { "key": "base_url", "value": "http://localhost:8080" },
+    { "key": "base_url", "value": "https://rawatkebun-backend-production.up.railway.app" },
     { "key": "token", "value": "" },
     { "key": "plant_id", "value": "1" }
   ],
